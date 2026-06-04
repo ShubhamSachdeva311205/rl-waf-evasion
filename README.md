@@ -22,6 +22,23 @@ See `results/` for plots (`bypass_vs_paranoia.png`, `learning_curves.png`,
 e.g. it learned to rewrite `1=1` as `9>1` (dodges the tautology signature, still true) and
 to stack URL-encoding layers until the score hits 0.
 
+### Validated against REAL ModSecurity + OWASP CRS (Step 6)
+
+Bypasses discovered on the MockWAF were replayed against a real ModSecurity + OWASP CRS
+container (`docker/`). Control: real CRS blocks **15/15** raw seed attacks.
+
+| Real CRS paranoia | Bypasses that transferred (still evade real CRS) |
+|:--:|:--:|
+| PL1 | **10/15 = 67%** |
+| PL3 | 0/16 = 0% |
+
+The transfer breakdown is itself a finding: simple boolean SQLi and XSS disguised with
+HTML-entity / multi-layer URL encoding **do** fool real CRS at PL1, while `UNION SELECT`,
+`SLEEP()` and `document.cookie` payloads are caught by CRS's richer ruleset. Transfer
+collapses at PL3 — quantifying how much stricter production CRS is than our training mock,
+and motivating training directly against real CRS (future work). Raw data:
+`results/transfer_pl1.json`, `results/transfer_pl3.json`.
+
 ## How it works
 
 ```
