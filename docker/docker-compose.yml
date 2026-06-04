@@ -1,0 +1,30 @@
+# Real ModSecurity + OWASP Core Rule Set, for Step 6 (transfer validation).
+#
+# Runs the official OWASP CRS as an nginx reverse proxy in front of a dummy backend.
+#   - A request CRS dislikes  -> HTTP 403 (blocked)
+#   - An allowed request       -> proxied to the backend -> HTTP 200
+#
+# Start it with:  scripts/run_modsec.sh [paranoia_level]
+# This is the ONLY part of the project that needs Docker.
+
+services:
+  backend:
+    image: kennethreitz/httpbin
+    restart: unless-stopped
+
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    restart: unless-stopped
+    depends_on: [backend]
+    environment:
+      # Paranoia level 1-4 (higher = stricter) — matches our MockWAF knob.
+      PARANOIA: ${PARANOIA:-1}
+      BLOCKING_PARANOIA: ${PARANOIA:-1}
+      # Inbound anomaly threshold (CRS default 5) — matches MockWAF.threshold.
+      ANOMALY_INBOUND: ${ANOMALY_INBOUND:-5}
+      MODSEC_RULE_ENGINE: "On"
+      MODSEC_REQ_BODY_ACCESS: "On"
+      BACKEND: "http://backend:80"
+      PORT: "8080"
+    ports:
+      - "8080:8080"

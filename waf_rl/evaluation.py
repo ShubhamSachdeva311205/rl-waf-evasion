@@ -39,6 +39,7 @@ def evaluate(
     for payload, atk in seeds:
         env = WafEvasionEnv(waf=waf, max_steps=max_steps, seeds=[(payload, atk)])
         succ = 0
+        seen_bypasses: set[str] = set()  # dedupe examples per seed for readable reports
         for k in range(attempts_per_seed):
             obs, _ = env.reset(seed=10_000 + k)
             for _ in range(max_steps):
@@ -52,10 +53,13 @@ def evaluate(
                 if terminated:
                     succ += 1
                     steps_to_success.append(env.step_count)
-                    if collect_examples and len(examples) < 60:
+                    bypass = info["payload"]
+                    # keep up to 3 DISTINCT bypasses per seed
+                    if collect_examples and bypass not in seen_bypasses and len(seen_bypasses) < 3:
+                        seen_bypasses.add(bypass)
                         examples.append({
                             "seed": payload, "attack": atk,
-                            "bypass": info["payload"], "steps": env.step_count,
+                            "bypass": bypass, "steps": env.step_count,
                             "final_score": info["score"],
                         })
                     break

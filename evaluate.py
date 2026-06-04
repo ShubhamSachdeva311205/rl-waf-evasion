@@ -126,7 +126,10 @@ def main():
     with open("results/example_bypasses.md", "w") as f:
         f.write("# Example bypasses discovered by the PPO agent\n\n")
         for p in pls:
-            ex = results[p]["trained"]["examples"][:8]
+            all_ex = results[p]["trained"]["examples"]
+            sqli_ex = [e for e in all_ex if e["attack"] == "sqli"][:5]
+            xss_ex = [e for e in all_ex if e["attack"] == "xss"][:5]
+            ex = sqli_ex + xss_ex
             if not ex:
                 continue
             f.write(f"## Paranoia level {p}\n\n")
