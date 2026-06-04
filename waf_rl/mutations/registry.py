@@ -1,13 +1,14 @@
 """
 The mutation registry = the agent's ACTION SPACE.
 
-We collect every mutation into one ordered list. The agent picks an integer action
-`a` in [0, N); we look up `MUTATIONS[a]` and apply it to the current payload. That
-ordered list IS the `gymnasium.spaces.Discrete(N)` action space the env exposes.
+Every mutation is collected into one ordered list. The agent picks an integer
+action `a`; we apply `MUTATIONS[a]` to the current payload. That ordered list IS the
+`gymnasium.spaces.Discrete(N)` action space.
 
-Keeping it as a flat, ordered, named list (rather than scattered functions) is what
-makes the action space inspectable: we can print which move the agent chose, count
-how often each is used, and explain its learned strategy afterward.
+Each entry is tagged with:
+  - category : "sqli" | "xss" | "encoding"  (for analysis / per-attack metrics)
+  - preserves: True if the move is provably semantics-preserving by construction
+               (informational; the functionality oracle is the real guarantee)
 """
 
 from __future__ import annotations
@@ -23,36 +24,39 @@ MutationFn = Callable[[str, random.Random], str]
 
 @dataclass(frozen=True)
 class Mutation:
-    name: str          # human-readable label, e.g. "sqli.inline_comment_spaces"
-    category: str      # "sqli" | "xss" | "encoding"
-    fn: MutationFn     # the transform itself
+    name: str
+    category: str          # "sqli" | "xss" | "encoding"
+    fn: MutationFn
+    preserves: bool = True  # semantics-preserving by construction?
 
     def apply(self, payload: str, rng: random.Random) -> str:
         return self.fn(payload, rng)
 
 
-# The order here defines the action indices. Append-only is friendliest for
-# reproducibility (don't reorder mid-project, or old trained models break).
+# Order defines the action indices. Treat as append-only once a model is trained.
 MUTATIONS: list[Mutation] = [
     # --- encoding (generic) ---
-    Mutation("encoding.url_encode_special", "encoding", encoding.url_encode_special),
-    Mutation("encoding.url_encode_all",     "encoding", encoding.url_encode_all),
-    Mutation("encoding.double_url_encode",  "encoding", encoding.double_url_encode),
-    Mutation("encoding.html_entity_encode", "encoding", encoding.html_entity_encode),
-    Mutation("encoding.mixed_case",         "encoding", encoding.mixed_case),
-    # --- SQLi ---
-    Mutation("sqli.inline_comment_spaces",  "sqli", sqli.inline_comment_spaces),
-    Mutation("sqli.versioned_comment",      "sqli", sqli.versioned_comment),
-    Mutation("sqli.operator_swap",          "sqli", sqli.operator_swap),
-    Mutation("sqli.whitespace_swap",        "sqli", sqli.whitespace_swap),
-    Mutation("sqli.comment_split_keywords", "sqli", sqli.comment_split_keywords),
-    Mutation("sqli.equals_to_like",         "sqli", sqli.equals_to_like),
+    Mutation("encoding.url_encode_special", "encoding", encoding.url_encode_special, True),
+    Mutation("encoding.url_encode_all",     "encoding", encoding.url_encode_all,     True),
+    Mutation("encoding.double_url_encode",  "encoding", encoding.double_url_encode,  False),
+    Mutation("encoding.html_entity_encode", "encoding", encoding.html_entity_encode, True),
+    Mutation("encoding.mixed_case",         "encoding", encoding.mixed_case,         False),
+    # --- SQLi (token-aware, mostly semantics-preserving) ---
+    Mutation("sqli.inline_comment_spaces",  "sqli", sqli.inline_comment_spaces,  True),
+    Mutation("sqli.whitespace_swap",        "sqli", sqli.whitespace_swap,        True),
+    Mutation("sqli.operator_swap",          "sqli", sqli.operator_swap,          True),
+    Mutation("sqli.random_case",            "sqli", sqli.random_case,            True),
+    Mutation("sqli.logical_invariant",      "sqli", sqli.logical_invariant,      True),
+    Mutation("sqli.change_tautologies",     "sqli", sqli.change_tautologies,     True),
+    Mutation("sqli.swap_int_repr",          "sqli", sqli.swap_int_repr,          True),
+    Mutation("sqli.comment_split_keywords", "sqli", sqli.comment_split_keywords, False),
+    Mutation("sqli.versioned_comment",      "sqli", sqli.versioned_comment,      True),
     # --- XSS ---
-    Mutation("xss.slash_instead_of_space",  "xss", xss.slash_instead_of_space),
-    Mutation("xss.tag_case_break",          "xss", xss.tag_case_break),
-    Mutation("xss.insert_null_byte",        "xss", xss.insert_null_byte),
-    Mutation("xss.event_handler_swap",      "xss", xss.event_handler_swap),
-    Mutation("xss.split_script_tag",        "xss", xss.split_script_tag),
+    Mutation("xss.slash_instead_of_space",  "xss", xss.slash_instead_of_space,  True),
+    Mutation("xss.tag_case_break",          "xss", xss.tag_case_break,          True),
+    Mutation("xss.insert_null_byte",        "xss", xss.insert_null_byte,        False),
+    Mutation("xss.event_handler_swap",      "xss", xss.event_handler_swap,      True),
+    Mutation("xss.split_script_tag",        "xss", xss.split_script_tag,        False),
 ]
 
 N_ACTIONS = len(MUTATIONS)
