@@ -1,0 +1,14 @@
+# Core RL stack
+gymnasium==0.29.1          # defines the "game" (states, actions, rewards)
+stable-baselines3==2.3.2   # pre-built RL algorithms (PPO, DQN, ...)
+torch                      # neural-net backend that SB3 trains on
+
+# Utilities
+numpy
+sqlparse                  # tokenize SQL so mutations only touch real SQL tokens
+                          # (this is how we keep payloads semantically valid)
+requests                  # to talk to the real ModSecurity container later
+matplotlib                # plots for our evaluation metrics
+tqdm                      # progress bars
+rich                      # pretty terminal output
+tensorboard               # live training curves

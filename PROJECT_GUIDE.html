@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAF Evasion via Reinforcement Learning — Project Guide</title>
+<style>
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    color: #222;
+    max-width: 860px;
+    margin: 40px auto;
+    padding: 0 20px;
+  }
+  h1 { font-size: 1.8em; border-bottom: 2px solid #333; padding-bottom: 8px; }
+  h2 { font-size: 1.35em; margin-top: 2em; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  h3 { font-size: 1.1em; margin-top: 1.5em; }
+  code {
+    background: #f3f3f3;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: Menlo, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  pre {
+    background: #f6f8fa;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 12px;
+    overflow-x: auto;
+    font-size: 0.85em;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f0f0f0; }
+  .done { color: #1a7f37; font-weight: bold; }
+  .todo { color: #9a6700; font-weight: bold; }
+  .box {
+    background: #fafafa;
+    border-left: 4px solid #888;
+    padding: 10px 16px;
+    margin: 1em 0;
+  }
+  .key { background: #fffbe6; border-left: 4px solid #d4a000; }
+  .toc a { text-decoration: none; }
+  ul { margin-top: 0.3em; }
+</style>
+</head>
+<body>
+
+<h1>Autonomous WAF Evasion via Reinforcement Learning</h1>
+<p><em>A plain-English guide to what this project is, what we have built so far, and what comes next.</em></p>
+
+<div class="toc">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#what">What is this project?</a></li>
+    <li><a href="#concepts">The key concepts (explained simply)</a></li>
+    <li><a href="#how">How the whole thing fits together</a></li>
+    <li><a href="#done">What we have built so far</a></li>
+    <li><a href="#todo">What is left to do</a></li>
+    <li><a href="#ethics">Is this okay to build? (the legality / ethics question)</a></li>
+    <li><a href="#run">How to run what we have</a></li>
+  </ol>
+</div>
+
+<h2 id="what">1. What is this project?</h2>
+<p>
+We are building a program that <strong>teaches itself to sneak attacks past a website's security guard</strong>,
+and it learns to do this by trial and error — the same way a computer learns to play a video game.
+</p>
+<p>Think of it as a game with three players:</p>
+<ul>
+  <li><strong>The attacker (our "agent"):</strong> starts with a known malicious input and tries to disguise it.</li>
+  <li><strong>The security guard (the "WAF"):</strong> inspects every input and either <em>blocks</em> it or <em>lets it through</em>.</li>
+  <li><strong>The referee (our "reward"):</strong> gives the attacker points when a disguise works, and penalties when it fails.</li>
+</ul>
+<p>
+After playing this game thousands of times, the attacker <strong>learns a strategy</strong> for disguising attacks
+that reliably slips past the guard. That automatic discovery of disguises is the whole point — and it is exactly
+what the resume line "autonomously discovering bypasses" means.
+</p>
+
+<div class="box key">
+  <strong>Why would anyone build this?</strong> This is a <em>defensive security research</em> tool. If you can
+  automatically discover how attacks slip past a firewall, you can find the firewall's blind spots and
+  <strong>fix them before real attackers exploit them</strong>. Security teams call this "red teaming." See section 6.
+</div>
+
+<h2 id="concepts">2. The key concepts (explained simply)</h2>
+
+<h3>What is a "malicious input"? (SQLi and XSS)</h3>
+<p>
+Websites take input from users (search boxes, login forms, URLs). Two classic ways to abuse that input:
+</p>
+<table>
+  <tr><th>Attack</th><th>What it is</th><th>Example input</th></tr>
+  <tr>
+    <td><strong>SQL Injection (SQLi)</strong></td>
+    <td>Tricking a website's database into running commands it shouldn't — e.g. logging in without a password, or dumping all user data.</td>
+    <td><code>' OR 1=1 --</code></td>
+  </tr>
+  <tr>
+    <td><strong>Cross-Site Scripting (XSS)</strong></td>
+    <td>Injecting JavaScript that runs in another visitor's browser — e.g. stealing their session.</td>
+    <td><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></td>
+  </tr>
+</table>
+
+<h3>What is a WAF?</h3>
+<p>
+A <strong>Web Application Firewall</strong> is a security guard that sits in front of a website and inspects every
+incoming request for attack patterns. <strong>ModSecurity</strong> is the most popular open-source WAF, and the
+<strong>OWASP Core Rule Set (CRS)</strong> is a big community-made list of attack patterns it looks for.
+</p>
+
+<div class="box key">
+  <strong>The most important detail in this whole project:</strong> the WAF does not just say "yes/no." It uses
+  <strong>anomaly scoring</strong>. Every suspicious pattern it spots adds points. If the total crosses a threshold
+  (5 points by default), the request is <strong>blocked</strong>. Otherwise it passes.
+  <br><br>
+  This matters because it gives our attacker a <em>gradual</em> signal to learn from. A disguise that drops the
+  score from 25 to 7 is "getting warmer," even though it is still blocked. That gentle feedback is what makes
+  learning possible — without it, the attacker would just be guessing in the dark.
+</div>
+
+<h3>What is Reinforcement Learning (RL)?</h3>
+<p>
+RL is how you teach a computer to make good decisions by <strong>rewarding good outcomes</strong>. The computer
+("agent") tries an action, sees what happens, gets a reward or penalty, and gradually adjusts its behavior to
+collect more reward. It is the same technique used to train computers to play chess or Atari games. The standard
+vocabulary:
+</p>
+<table>
+  <tr><th>RL term</th><th>Plain meaning</th><th>In our project</th></tr>
+  <tr><td><strong>Environment</strong></td><td>The game world</td><td>The payload + the WAF</td></tr>
+  <tr><td><strong>State / Observation</strong></td><td>What the agent currently sees</td><td>The current disguised payload (as numbers)</td></tr>
+  <tr><td><strong>Action</strong></td><td>A move the agent can make</td><td>Apply one disguise/mutation</td></tr>
+  <tr><td><strong>Reward</strong></td><td>Points for good moves</td><td>Based on how much the WAF score dropped</td></tr>
+  <tr><td><strong>Episode</strong></td><td>One full play-through</td><td>Mutating a payload until it passes or we give up</td></tr>
+  <tr><td><strong>Policy</strong></td><td>The learned strategy</td><td>The trained "brain" that picks good mutations</td></tr>
+</table>
+
+<h3>The tools (from the resume line)</h3>
+<table>
+  <tr><th>Tool</th><th>Its job</th></tr>
+  <tr><td><strong>Gymnasium</strong></td><td>A standard framework for defining the "game" (states, actions, rewards).</td></tr>
+  <tr><td><strong>Stable-Baselines3</strong></td><td>A library of ready-made RL algorithms — the agent's "brain." We will use one called PPO.</td></tr>
+  <tr><td><strong>ModSecurity + OWASP CRS</strong></td><td>The real firewall we are ultimately trying to evade.</td></tr>
+</table>
+
+<h2 id="how">3. How the whole thing fits together</h2>
+<pre>
+   ┌─────────────┐   picks a disguise (action)   ┌──────────────────┐
+   │   AGENT     │ ────────────────────────────▶ │  MUTATION ENGINE │
+   │ (the brain) │                               │  (16 disguises)  │
+   └─────────────┘                               └────────┬─────────┘
+         ▲                                                │ produces a
+         │ reward + new state                             │ disguised payload
+         │                                                ▼
+   ┌─────┴───────┐      score & verdict          ┌──────────────────┐
+   │  REWARD +   │ ◀──────────────────────────── │       WAF        │
+   │  ORACLE     │                               │  (the guard)     │
+   └─────────────┘                               └──────────────────┘
+</pre>
+<p>
+The loop repeats: the agent picks a disguise, the mutation engine applies it, the WAF scores the result,
+and the reward tells the agent how well it did. Over thousands of loops, the agent learns which disguises work.
+</p>
+
+<h2 id="done">4. What we have built so far</h2>
+
+<table>
+  <tr><th>Piece</th><th>Status</th><th>What it does</th></tr>
+  <tr>
+    <td>Project setup</td><td class="done">DONE</td>
+    <td>Installed Python tools (Gymnasium, Stable-Baselines3, PyTorch).</td>
+  </tr>
+  <tr>
+    <td>The WAF interface</td><td class="done">DONE</td>
+    <td>A clean "plug" so we can swap firewalls without changing other code.
+        <br><code>waf_rl/waf/base.py</code></td>
+  </tr>
+  <tr>
+    <td>MockWAF (practice guard)</td><td class="done">DONE</td>
+    <td>A small, instant imitation of ModSecurity with scored rules, so we can build and test
+        in milliseconds without Docker. <code>waf_rl/waf/mock_waf.py</code></td>
+  </tr>
+  <tr>
+    <td>Mutation engine (the action space)</td><td class="done">DONE</td>
+    <td>16 disguise techniques across SQLi, XSS, and encoding categories. This is the resume's
+        "dynamic action space for payload mutation."
+        <br><code>waf_rl/mutations/</code></td>
+  </tr>
+</table>
+
+<div class="box">
+  <strong>Proof it already works (by hand, no AI yet):</strong> we took a blatant attack and applied ONE disguise:
+  <pre>
+'  OR 1=1 --     →  score 9.0  →  BLOCKED
+'  || 1=1 --     →  score 4.0  →  PASSED   (swapped the word "OR" for the symbol "||")
+  </pre>
+  The agent's job will be to discover moves like this on its own, for inputs it has never seen.
+</div>
+
+<div class="box">
+<strong>Why we built a fake "MockWAF" first:</strong> it lets us develop the whole learning loop in seconds
+instead of waiting on a heavy Docker container. Because of the clean interface, swapping in the <em>real</em>
+ModSecurity later won't require changing the agent at all. This is good engineering and a nice thing to explain
+in an interview.
+</div>
+
+<h2 id="todo">5. What is left to do</h2>
+<table>
+  <tr><th>Step</th><th>Status</th><th>What it involves</th></tr>
+  <tr>
+    <td><strong>Step 3 — The RL Environment</strong> (next)</td><td class="todo">TO DO</td>
+    <td>The core "game" object. Defines: how a payload becomes numbers the agent reads (the
+        <em>observation</em>); the <em>reward</em> formula; and a <strong>functionality oracle</strong>
+        (a check that a disguised attack is still a real attack — so the agent can't cheat by turning
+        the attack into harmless gibberish that happens to pass).</td>
+  </tr>
+  <tr>
+    <td><strong>Step 4 — Train the agent</strong></td><td class="todo">TO DO</td>
+    <td>Point Stable-Baselines3's PPO algorithm at our environment and let it play thousands of
+        episodes, learning a strategy.</td>
+  </tr>
+  <tr>
+    <td><strong>Step 5 — Evaluate &amp; measure</strong></td><td class="todo">TO DO</td>
+    <td>Measure how well it learned: the <em>evasion rate</em> (% of attacks it gets past the WAF),
+        charts of improvement over time, and which disguises it favored. <strong>These are the
+        impressive numbers you would quote on the resume / in interviews.</strong></td>
+  </tr>
+  <tr>
+    <td><strong>Step 6 — Real ModSecurity</strong></td><td class="todo">TO DO</td>
+    <td>Start the real ModSecurity + OWASP CRS firewall in Docker, plug it in behind the same
+        interface, and see how the agent performs against the genuine article.</td>
+  </tr>
+</table>
+
+<h2 id="ethics">6. Is this okay to build? (the question you asked)</h2>
+<p>Short answer: <strong>yes, what we are doing is a legitimate and common kind of security research.</strong> Here is the honest reasoning so you can judge for yourself:</p>
+<ul>
+  <li><strong>It runs entirely on your own machine.</strong> The "target" is a firewall <em>you</em> run locally
+      (the MockWAF now, and later your own ModSecurity container). We are not touching anyone else's website.</li>
+  <li><strong>This is a recognized defensive discipline.</strong> Finding how attacks bypass a firewall is how
+      defenders <em>improve</em> that firewall. Professionals call it red-teaming / adversarial testing, and there
+      are published academic papers doing exactly this against ModSecurity.</li>
+  <li><strong>The attacks themselves are textbook and well-known.</strong> <code>' OR 1=1</code> and
+      <code>&lt;script&gt;</code> are in every security tutorial; we are not inventing novel weapons.</li>
+  <li><strong>The line to never cross:</strong> using a tool like this against a website you do not own or have
+      written permission to test is illegal in most countries. We will only ever point it at your own local
+      firewall. As long as that holds, you are firmly on the right side of the line.</li>
+</ul>
+<div class="box key">
+  <strong>Bottom line:</strong> building and training this against your own local WAF is fine and educational.
+  The same skills, pointed at a system you don't own, would not be. We are doing the former.
+</div>
+
+<h2 id="run">7. How to run what we have</h2>
+<p>Open a terminal in the project folder and run:</p>
+<pre>
+cd /Users/shubhamsachdeva/Documents/WAF_Proj
+
+# See the WAF score various payloads:
+.venv/bin/python scratch_waf_demo.py
+</pre>
+<p>
+Try editing <code>scratch_waf_demo.py</code> to add your own payloads and watch how the score changes —
+it is the best way to build intuition before we add the AI.
+</p>
+
+<hr>
+<p style="color:#777; font-size:0.85em;">
+Project: Autonomous WAF Evasion via Reinforcement Learning &nbsp;·&nbsp; Status: Steps 0–2 complete, Step 3 next.
+</p>
+
+</body>
+</html>
