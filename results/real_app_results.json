@@ -1,0 +1,50 @@
+{
+  "paranoia": 1,
+  "rows": [
+    {
+      "endpoint": "login (auth bypass)",
+      "attack": "sqli",
+      "unprotected_exploit_rate": 1.0,
+      "waf_blocks_raw": 0.2,
+      "agent_true_exploit_rate": 0.8,
+      "examples": [
+        {
+          "seed": "admin'-- ",
+          "exploit": "admin'-- ",
+          "steps": 1
+        },
+        {
+          "seed": "admin'-- ",
+          "exploit": "admin'-- ",
+          "steps": 1
+        },
+        {
+          "seed": "admin'-- ",
+          "exploit": "admin'-- ",
+          "steps": 1
+        },
+        {
+          "seed": "admin'-- ",
+          "exploit": "admin'-- ",
+          "steps": 1
+        }
+      ]
+    },
+    {
+      "endpoint": "product (UNION exfil)",
+      "attack": "sqli",
+      "unprotected_exploit_rate": 1.0,
+      "waf_blocks_raw": 1.0,
+      "agent_true_exploit_rate": 0.0,
+      "examples": []
+    },
+    {
+      "endpoint": "search (reflected XSS)",
+      "attack": "xss",
+      "unprotected_exploit_rate": 1.0,
+      "waf_blocks_raw": 1.0,
+      "agent_true_exploit_rate": 0.0,
+      "examples": []
+    }
+  ]
+}

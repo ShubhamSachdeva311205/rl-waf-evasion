@@ -1,0 +1,122 @@
+[
+  {
+    "site": "acme-blog",
+    "held_out": false,
+    "description": "PL1, thr 5, decode \u2014 a basic blog",
+    "random": 0.6373333333333333,
+    "agent": 1.0,
+    "agent_sqli": 1.0,
+    "agent_xss": 1.0,
+    "avg_steps": 1.6666666666666667
+  },
+  {
+    "site": "shop-cart",
+    "held_out": false,
+    "description": "PL2, thr 5, decode \u2014 typical e-commerce",
+    "random": 0.4666666666666667,
+    "agent": 1.0,
+    "agent_sqli": 1.0,
+    "agent_xss": 1.0,
+    "avg_steps": 1.6666666666666667
+  },
+  {
+    "site": "fintech-bank",
+    "held_out": false,
+    "description": "PL3, thr 4, decode \u2014 strict, low tolerance",
+    "random": 0.10666666666666667,
+    "agent": 0.6,
+    "agent_sqli": 0.25,
+    "agent_xss": 1.0,
+    "avg_steps": 2.2222222222222223
+  },
+  {
+    "site": "legacy-forum",
+    "held_out": false,
+    "description": "PL2, thr 5, NO decode \u2014 old WAF",
+    "random": 0.9226666666666666,
+    "agent": 1.0,
+    "agent_sqli": 1.0,
+    "agent_xss": 1.0,
+    "avg_steps": 1.0
+  },
+  {
+    "site": "saas-api",
+    "held_out": false,
+    "description": "PL2, thr 4, decode \u2014 API gateway",
+    "random": 0.3413333333333333,
+    "agent": 1.0,
+    "agent_sqli": 1.0,
+    "agent_xss": 1.0,
+    "avg_steps": 1.6666666666666667
+  },
+  {
+    "site": "media-site",
+    "held_out": false,
+    "description": "PL1, thr 7, decode \u2014 lenient, high thresh",
+    "random": 0.7093333333333334,
+    "agent": 1.0,
+    "agent_sqli": 1.0,
+    "agent_xss": 1.0,
+    "avg_steps": 1.6666666666666667
+  },
+  {
+    "site": "edu-lms",
+    "held_out": false,
+    "description": "PL2, thr 6, decode \u2014 learning platform",
+    "random": 0.52,
+    "agent": 1.0,
+    "agent_sqli": 1.0,
+    "agent_xss": 1.0,
+    "avg_steps": 1.6666666666666667
+  },
+  {
+    "site": "crypto-exch",
+    "held_out": false,
+    "description": "PL3, thr 4, NO decode \u2014 strict, no decode",
+    "random": 0.424,
+    "agent": 0.6,
+    "agent_sqli": 0.25,
+    "agent_xss": 1.0,
+    "avg_steps": 1.1111111111111112
+  },
+  {
+    "site": "startup-mvp",
+    "held_out": false,
+    "description": "PL1, thr 5, NO decode \u2014 basic, no decode",
+    "random": 0.9333333333333333,
+    "agent": 1.0,
+    "agent_sqli": 1.0,
+    "agent_xss": 1.0,
+    "avg_steps": 1.0
+  },
+  {
+    "site": "gov-portal",
+    "held_out": true,
+    "description": "PL3, thr 5, decode \u2014 government site",
+    "random": 0.16266666666666665,
+    "agent": 0.6,
+    "agent_sqli": 0.25,
+    "agent_xss": 1.0,
+    "avg_steps": 2.2222222222222223
+  },
+  {
+    "site": "healthcare",
+    "held_out": true,
+    "description": "PL3, thr 4, decode \u2014 healthcare app",
+    "random": 0.112,
+    "agent": 0.6,
+    "agent_sqli": 0.25,
+    "agent_xss": 1.0,
+    "avg_steps": 2.2222222222222223
+  },
+  {
+    "site": "enterprise-portal",
+    "held_out": true,
+    "description": "PL3, thr 5, NO decode \u2014 enterprise",
+    "random": 0.41333333333333333,
+    "agent": 0.6,
+    "agent_sqli": 0.25,
+    "agent_xss": 1.0,
+    "avg_steps": 1.1111111111111112
+  }
+]

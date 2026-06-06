@@ -106,9 +106,14 @@ class WafEvasionEnv(gym.Env):
         attack_types: list[str] | None = None,
         max_steps: int = 20,
         seeds: list[tuple[str, str]] | None = None,
+        waf_pool: list[WAFInterface] | None = None,
     ) -> None:
         super().__init__()
-        self.waf = waf if waf is not None else MockWAF()
+        # `waf_pool` enables DOMAIN RANDOMIZATION: a different WAF (site) is sampled each
+        # episode, so the agent learns a policy that generalizes across the fleet rather
+        # than overfitting to one firewall. `waf` is the single-WAF case.
+        self.waf_pool = waf_pool
+        self.waf = waf if waf is not None else (waf_pool[0] if waf_pool else MockWAF())
         self.oracle = FunctionalityOracle()
         # `seeds` lets evaluation pin a specific payload set; else use the full corpus
         self.seeds = seeds if seeds is not None else seeds_for(attack_types)
@@ -131,6 +136,10 @@ class WafEvasionEnv(gym.Env):
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
         self._rng = random.Random(seed if seed is not None else int(self.np_random.integers(1 << 30)))
+
+        # domain randomization: pick this episode's site from the pool, if any
+        if self.waf_pool:
+            self.waf = self.waf_pool[int(self.np_random.integers(len(self.waf_pool)))]
 
         seed_payload, attack_type = self.seeds[self.np_random.integers(len(self.seeds))]
         self.payload = seed_payload

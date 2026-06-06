@@ -1,0 +1,29 @@
+# Real vulnerable app (VulnShop) protected by real ModSecurity + OWASP CRS.
+#
+#   agent -> [ ModSecurity + CRS ]  -> [ VulnShop (Flask + SQLite) ]
+#            blocks at HTTP 403         real SQLi / XSS sinks
+#
+# A payload only truly "wins" if it gets past CRS AND actually exploits VulnShop.
+# Start with:  scripts/run_apps.sh [paranoia]    (exposes the WAF on :8090)
+
+services:
+  vulnshop:
+    build: ../webapps/vulnshop
+    restart: unless-stopped
+    ports:
+      - "8091:80"   # direct access (NO WAF) — to prove the app is genuinely vulnerable
+
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    restart: unless-stopped
+    depends_on: [vulnshop]
+    environment:
+      PARANOIA: ${PARANOIA:-1}
+      BLOCKING_PARANOIA: ${PARANOIA:-1}
+      ANOMALY_INBOUND: ${ANOMALY_INBOUND:-5}
+      MODSEC_RULE_ENGINE: "On"
+      MODSEC_REQ_BODY_ACCESS: "On"
+      BACKEND: "http://vulnshop:80"
+      PORT: "8080"
+    ports:
+      - "8090:8080"
