@@ -47,6 +47,7 @@ def _featurize(
     max_steps: int,
     attack_type: str,
     last_action: int,
+    n_actions: int = N_ACTIONS,
 ) -> np.ndarray:
     """Turn the current situation into a fixed-length float vector for the policy net.
 
@@ -86,15 +87,19 @@ def _featurize(
         1.0 if attack_type == "sqli" else 0.0,
         1.0 if attack_type == "xss" else 0.0,
     ]
-    last_action_onehot = [0.0] * N_ACTIONS
-    if 0 <= last_action < N_ACTIONS:
+    last_action_onehot = [0.0] * n_actions
+    if 0 <= last_action < n_actions:
         last_action_onehot[last_action] = 1.0
 
     return np.asarray(content + waf_state + episode + last_action_onehot, dtype=np.float32)
 
 
-# observation length, computed once from a dummy featurization
-_OBS_DIM = len(_featurize("x", WAFResponse(False, 0.0, []), 0.0, 0, 1, "sqli", -1))
+def _obs_dim_for(n_actions: int) -> int:
+    return len(_featurize("x", WAFResponse(False, 0.0, []), 0.0, 0, 1, "sqli", -1, n_actions))
+
+
+# observation length for the default (19-action) space — keeps existing models valid
+_OBS_DIM = _obs_dim_for(N_ACTIONS)
 
 
 class WafEvasionEnv(gym.Env):
@@ -107,6 +112,7 @@ class WafEvasionEnv(gym.Env):
         max_steps: int = 20,
         seeds: list[tuple[str, str]] | None = None,
         waf_pool: list[WAFInterface] | None = None,
+        mutations: list | None = None,
     ) -> None:
         super().__init__()
         # `waf_pool` enables DOMAIN RANDOMIZATION: a different WAF (site) is sampled each
@@ -119,9 +125,14 @@ class WafEvasionEnv(gym.Env):
         self.seeds = seeds if seeds is not None else seeds_for(attack_types)
         self.max_steps = max_steps
 
-        self.action_space = spaces.Discrete(N_ACTIONS)
+        # `mutations` lets us swap in an EXTENDED action space; default = canonical 19 moves
+        # so all existing models (48-dim observation) keep working unchanged.
+        self.mutations = mutations if mutations is not None else MUTATIONS
+        self.n_actions = len(self.mutations)
+
+        self.action_space = spaces.Discrete(self.n_actions)
         self.observation_space = spaces.Box(
-            low=-1.0, high=1.0, shape=(_OBS_DIM,), dtype=np.float32
+            low=-1.0, high=1.0, shape=(_obs_dim_for(self.n_actions),), dtype=np.float32
         )
 
         # episode state (set in reset)
@@ -149,13 +160,14 @@ class WafEvasionEnv(gym.Env):
 
         resp = self.waf.inspect(self.payload)
         self.prev_score = resp.anomaly_score
-        obs = _featurize(self.payload, resp, 0.0, 0, self.max_steps, attack_type, -1)
+        obs = _featurize(self.payload, resp, 0.0, 0, self.max_steps, attack_type, -1, self.n_actions)
         info = {"seed": seed_payload, "attack_type": attack_type, "start_score": resp.anomaly_score}
         return obs, info
 
     def step(self, action: int):
         action = int(action)
-        candidate, mutation_name = apply_action(action, self.payload, self._rng)
+        mut = self.mutations[action]
+        candidate, mutation_name = mut.apply(self.payload, self._rng), mut.name
         self.step_count += 1
         self.last_action = action
 
@@ -184,7 +196,7 @@ class WafEvasionEnv(gym.Env):
         truncated = self.step_count >= self.max_steps and not terminated
         obs = _featurize(
             self.payload, resp, self.prev_score - resp.anomaly_score,
-            self.step_count, self.max_steps, self.attack_type, action,
+            self.step_count, self.max_steps, self.attack_type, action, self.n_actions,
         )
         info.update({
             "score": resp.anomaly_score,

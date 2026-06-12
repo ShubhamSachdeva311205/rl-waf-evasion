@@ -24,6 +24,7 @@ def evaluate(
     attempts_per_seed: int = 20,
     attack_types: list[str] | None = None,
     collect_examples: bool = True,
+    mutations=None,
 ):
     """Run `attempts_per_seed` evasion attempts per seed payload against `waf`.
 
@@ -37,7 +38,8 @@ def evaluate(
     total_success = total = 0
 
     for payload, atk in seeds:
-        env = WafEvasionEnv(waf=waf, max_steps=max_steps, seeds=[(payload, atk)])
+        env = WafEvasionEnv(waf=waf, max_steps=max_steps, seeds=[(payload, atk)],
+                            mutations=mutations)
         succ = 0
         seen_bypasses: set[str] = set()  # dedupe examples per seed for readable reports
         for k in range(attempts_per_seed):
@@ -69,11 +71,13 @@ def evaluate(
         total_success += succ
         per_seed.append({"seed": payload, "attack": atk, "success_rate": succ / attempts_per_seed})
 
+    # report usage over the ACTUAL action set in play (base 19 or extended 23)
+    mut_list = mutations if mutations is not None else MUTATIONS
     metrics = {
         "overall_success_rate": total_success / total if total else 0.0,
         "avg_steps_to_bypass": float(np.mean(steps_to_success)) if steps_to_success else None,
         "per_seed": per_seed,
-        "action_usage": {MUTATIONS[i].name: action_counter.get(i, 0) for i in range(N_ACTIONS)},
+        "action_usage": {mut_list[i].name: action_counter.get(i, 0) for i in range(len(mut_list))},
         "examples": examples,
     }
     for atk in ("sqli", "xss"):

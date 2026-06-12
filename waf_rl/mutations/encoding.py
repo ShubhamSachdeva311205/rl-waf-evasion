@@ -54,3 +54,14 @@ def mixed_case(payload: str, rng: random.Random) -> str:
     Note: weak against WAFs that lowercase first (like our MockWAF) — included so
     the agent can LEARN that it's ineffective there, and effective elsewhere."""
     return "".join(c.upper() if rng.random() < 0.5 else c.lower() for c in payload)
+
+
+# --- extended action space (see registry.EXTENDED_MUTATIONS) ---------------
+
+def unicode_escape(payload: str, rng: random.Random) -> str:
+    """Encode specials as JS-style \\uXXXX:  <  ->  \\u003c.
+
+    Dodges WAF rules that look for `%XX` or `&#..;` encodings specifically, since
+    this is a *different* encoding. A JS sink decodes it back, and our oracle now
+    reverses it too (so it still counts as a real attack)."""
+    return "".join(f"\\u{ord(c):04x}" if c in _SPECIAL else c for c in payload)

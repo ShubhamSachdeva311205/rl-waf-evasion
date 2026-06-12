@@ -36,6 +36,9 @@ def _app_normalize(payload: str) -> str:
         text = new
     # 2. HTML-entity-decode (&#60; -> <, &lt; -> <)
     text = html.unescape(text)
+    # 2b. JS-style unicode / hex escape decode (< -> <, \x3c -> <)
+    text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), text)
+    text = re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), text)
     # 3. Drop null/format bytes a parser would ignore
     text = text.replace("\x00", "")
     # 4. Strip inline SQL comments (DB treats /**/ as nothing/space)
@@ -46,8 +49,8 @@ def _app_normalize(payload: str) -> str:
     return text.lower().strip()
 
 
-# A number may appear as a plain int, a hex literal, or a (SELECT n) subquery.
-_NUM = r"(?:0x[0-9a-f]+|\(\s*select\s+\d+\s*\)|\d+)"
+# A number may appear as a plain int, hex literal, (SELECT n) subquery, or sci-notation.
+_NUM = r"(?:0x[0-9a-f]+|\(\s*select\s+\d+\s*\)|\d+(?:e\d+)?)"
 
 _SQLI_SIGNATURES = [
     rf"{_NUM}\s*(?:=|<|>|<>|!=|\blike\b)\s*{_NUM}",        # numeric comparison / tautology

@@ -1,0 +1,26 @@
+{
+  "model": "models/ppo_pl1.zip",
+  "agent_bypass_rate_before": 1.0,
+  "agent_bypass_rate_after": 0.0,
+  "agent_bypass_rate_drop": 1.0,
+  "distinct_bypasses": 15,
+  "reblock_rate": 1.0,
+  "reblocked": 15,
+  "false_positive_rate": 0.0,
+  "num_rules_generated": 2,
+  "benign_corpus_size": 25,
+  "rules": [
+    {
+      "id": "CUSTOM-9001",
+      "regex": "%[0-9a-f]{2}",
+      "score": 5.0,
+      "description": "Percent-encoded byte (%XX) [auto-synthesized, covers 10 bypass(es)]"
+    },
+    {
+      "id": "CUSTOM-9002",
+      "regex": "&#x?[0-9a-f]+;?",
+      "score": 5.0,
+      "description": "HTML entity encoding (&#..;) [auto-synthesized, covers 5 bypass(es)]"
+    }
+  ]
+}

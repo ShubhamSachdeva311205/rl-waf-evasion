@@ -86,6 +86,27 @@ PL1. And training *directly* against a live CRS-protected Flask app, the agent r
 exploitation** of the auth-bypass endpoint — while UNION-exfil and reflected-XSS stayed fully
 blocked (a real, nuanced finding about CRS's uneven coverage).
 
+### Extended analyses
+
+**Closing the loop — auto-hardening the WAF.** The discovered bypasses are fed into a rule
+synthesizer (`waf_rl/rule_synth.py`) that generates new detection rules. Result: **2 rules
+re-block 100% of the agent's bypasses with 0% false positives**, dropping the (static) agent from
+100% → 0% — the attacker becomes a firewall-hardener (`defend.py`).
+
+**Algorithm ablation (PPO vs DQN).** Both solve the easy/medium levels; PPO edges DQN on the
+hardest. `compare_algos.py`.
+
+**Action-space ablation.** Extending the action space (19 → 23 moves) and retraining lifts mean
+fleet bypass **83% → 100%** (unseen sites **60% → 100%**) — the agent discovers a `\uXXXX`
+unicode-escape the MockWAF doesn't canonicalize. A vivid reminder that a richer toolset finds gaps
+a smaller one can't, and that WAFs must normalize *every* encoding. `compare_actionspace.py`.
+
+<p align="center">
+  <img src="results/defense_loop.png" width="32%" alt="defensive loop">
+  <img src="results/algo_comparison.png" width="32%" alt="ppo vs dqn">
+  <img src="results/actionspace_comparison.png" width="32%" alt="action space ablation">
+</p>
+
 ---
 
 ## 🏗️ Repository layout
@@ -98,9 +119,11 @@ waf_rl/
   env.py      WafEvasionEnv (Gymnasium) — observation, reward, episode loop
   targets.py  fleet of 12 simulated "sites" + domain randomization
   real_env.py / real_targets.py   train against the LIVE ModSecurity-protected app
+  rule_synth.py   auto-synthesize WAF rules that re-block discovered bypasses
   evaluation.py, payloads.py
-train.py / train_fleet.py / train_real.py   training entry points
+train.py / train_fleet.py / train_real.py / train_dqn.py   training entry points
 evaluate.py / benchmark.py                  metrics + plots -> results/
+defend.py / compare_algos.py / compare_actionspace.py      extended analyses
 scripts/
   demo_agent.py          watch the agent bypass, step by step
   run_modsec.sh / run_apps.sh   bring up real ModSecurity (Docker)

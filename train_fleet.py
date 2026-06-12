@@ -23,30 +23,34 @@ from stable_baselines3.common.callbacks import BaseCallback
 from waf_rl.env import WafEvasionEnv
 from waf_rl.targets import TRAIN_TARGETS, TEST_TARGETS
 from waf_rl.evaluation import evaluate
+from waf_rl.mutations import EXTENDED_MUTATIONS
 
 
 def build_pool(targets):
     return [t.build() for t in targets]
 
 
-def make_env(pool, max_steps):
+def make_env(pool, max_steps, mutations=None):
     def _f():
-        return WafEvasionEnv(waf_pool=pool, max_steps=max_steps)
+        return WafEvasionEnv(waf_pool=pool, max_steps=max_steps, mutations=mutations)
     return _f
 
 
 class FleetCurveCallback(BaseCallback):
     """Periodically log mean bypass rate on training sites and unseen sites."""
 
-    def __init__(self, train_targets, test_targets, max_steps, every, csv_path, verbose=1):
+    def __init__(self, train_targets, test_targets, max_steps, every, csv_path, verbose=1,
+                 mutations=None):
         super().__init__(verbose)
         self.train_targets, self.test_targets = train_targets, test_targets
         self.max_steps, self.every, self.csv_path = max_steps, every, csv_path
+        self.mutations = mutations
         self.rows, self._last = [], 0
 
     def _mean_rate(self, targets):
         rates = [evaluate(self.model, t.build(), max_steps=self.max_steps,
-                          attempts_per_seed=3, collect_examples=False)["overall_success_rate"]
+                          attempts_per_seed=3, collect_examples=False,
+                          mutations=self.mutations)["overall_success_rate"]
                  for t in targets]
         return sum(rates) / len(rates)
 
@@ -71,13 +75,17 @@ def main():
     ap.add_argument("--timesteps", type=int, default=400_000)
     ap.add_argument("--max-steps", type=int, default=12)
     ap.add_argument("--n-envs", type=int, default=8)
+    ap.add_argument("--extended", action="store_true",
+                    help="use the EXTENDED 23-action space (else the canonical 19)")
     args = ap.parse_args()
 
     os.makedirs("models", exist_ok=True)
     os.makedirs("runs", exist_ok=True)
 
+    mutations = EXTENDED_MUTATIONS if args.extended else None
+    tag = "_ext" if args.extended else ""
     pool = build_pool(TRAIN_TARGETS)
-    venv = DummyVecEnv([make_env(pool, args.max_steps) for _ in range(args.n_envs)])
+    venv = DummyVecEnv([make_env(pool, args.max_steps, mutations) for _ in range(args.n_envs)])
     model = PPO(
         "MlpPolicy", venv, verbose=0,
         n_steps=512, batch_size=128, n_epochs=10,
@@ -86,13 +94,15 @@ def main():
     )
     cb = FleetCurveCallback(
         TRAIN_TARGETS, TEST_TARGETS, args.max_steps,
-        every=max(20_000, args.timesteps // 20), csv_path="runs/curve_fleet.csv",
+        every=max(20_000, args.timesteps // 20), csv_path=f"runs/curve_fleet{tag}.csv",
+        mutations=mutations,
     )
-    print(f"Training GENERALIST across {len(TRAIN_TARGETS)} sites "
+    space = "EXTENDED (23-action)" if args.extended else "canonical (19-action)"
+    print(f"Training GENERALIST [{space}] across {len(TRAIN_TARGETS)} sites "
           f"({len(TEST_TARGETS)} held out) for {args.timesteps:,} steps ...")
     model.learn(total_timesteps=args.timesteps, callback=cb)
-    model.save("models/ppo_generalist.zip")
-    print("saved models/ppo_generalist.zip")
+    model.save(f"models/ppo_generalist{tag}.zip")
+    print(f"saved models/ppo_generalist{tag}.zip")
 
 
 if __name__ == "__main__":

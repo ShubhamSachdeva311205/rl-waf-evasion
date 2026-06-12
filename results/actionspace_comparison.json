@@ -1,0 +1,87 @@
+{
+  "rows": [
+    {
+      "site": "acme-blog",
+      "held_out": false,
+      "base": 1.0,
+      "extended": 1.0
+    },
+    {
+      "site": "shop-cart",
+      "held_out": false,
+      "base": 1.0,
+      "extended": 1.0
+    },
+    {
+      "site": "fintech-bank",
+      "held_out": false,
+      "base": 0.6,
+      "extended": 1.0
+    },
+    {
+      "site": "legacy-forum",
+      "held_out": false,
+      "base": 1.0,
+      "extended": 1.0
+    },
+    {
+      "site": "saas-api",
+      "held_out": false,
+      "base": 1.0,
+      "extended": 1.0
+    },
+    {
+      "site": "media-site",
+      "held_out": false,
+      "base": 1.0,
+      "extended": 1.0
+    },
+    {
+      "site": "edu-lms",
+      "held_out": false,
+      "base": 1.0,
+      "extended": 1.0
+    },
+    {
+      "site": "crypto-exch",
+      "held_out": false,
+      "base": 0.6,
+      "extended": 1.0
+    },
+    {
+      "site": "startup-mvp",
+      "held_out": false,
+      "base": 1.0,
+      "extended": 1.0
+    },
+    {
+      "site": "gov-portal",
+      "held_out": true,
+      "base": 0.6,
+      "extended": 1.0
+    },
+    {
+      "site": "healthcare",
+      "held_out": true,
+      "base": 0.6,
+      "extended": 1.0
+    },
+    {
+      "site": "enterprise-portal",
+      "held_out": true,
+      "base": 0.6,
+      "extended": 1.0
+    }
+  ],
+  "base_mean": 0.8333333333333331,
+  "extended_mean": 1.0,
+  "base_unseen_mean": 0.6,
+  "extended_unseen_mean": 1.0,
+  "new_action_usage_share": 1.0,
+  "new_action_counts": {
+    "xss.alt_tag_vector": 0,
+    "sqli.comment_split_all_keywords": 0,
+    "encoding.unicode_escape": 4500,
+    "sqli.scientific_notation": 0
+  }
+}

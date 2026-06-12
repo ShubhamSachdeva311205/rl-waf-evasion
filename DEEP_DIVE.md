@@ -19,8 +19,9 @@ the high-level picture.
 11. [The simulated fleet & generalization](#11-the-simulated-fleet--generalization)
 12. [Real apps & true exploitation](#12-real-apps--true-exploitation)
 13. [Two deep lessons: bypass≠exploit, and reward hacking](#13-two-deep-lessons)
-14. [Limitations & future work](#14-limitations--future-work)
-15. [Glossary](#15-glossary)
+14. [Extended analyses: defense loop, DQN ablation, action-space ablation](#14-extended-analyses)
+15. [Limitations & future work](#15-limitations--future-work)
+16. [Glossary](#16-glossary)
 
 ---
 
@@ -377,7 +378,51 @@ history and `waf_rl/real_env.py`.)
 
 ---
 
-## 14. Limitations & future work
+## 14. Extended analyses
+
+**Code:** `train_dqn.py` + `compare_algos.py`; `waf_rl/rule_synth.py` + `defend.py`;
+`train_fleet.py --extended` + `compare_actionspace.py`.
+
+### (a) The defensive loop — turning the attacker into a hardener
+
+The whole point is defense, so we close the loop. `waf_rl/rule_synth.py` takes the payloads the
+agent discovered and **auto-generates new detection rules**. The method is a deliberately simple,
+explainable **greedy set-cover**: from a library of candidate evasion-signature regexes (inline
+comments, alt operators, hex, entities, `%XX`, …), each candidate is scored by *coverage* (how many
+discovered bypasses it matches, on MockWAF-normalized text) and *benign hits* (false positives on a
+known-good corpus). Drop anything with a benign hit; greedily take the highest-coverage candidate
+until all bypasses are covered. Each survivor becomes a `Rule(score=5, paranoia=1)`.
+
+Result (`defend.py`): **2 synthesized rules re-block 100%** of the agent's PL1 bypasses with **0%
+false positives**, dropping the static agent from **100% → 0%**. Caveat: this defeats a *fixed*
+policy; a *retrained* agent would start a new arms-race round (future work).
+
+### (b) Algorithm ablation — PPO vs DQN
+
+`train_dqn.py` trains **DQN** (a value-based, off-policy method: it learns $Q(s,a)$ and acts
+greedily w.r.t. it, with an experience-replay buffer and a target network) on the identical env, for
+a fair comparison. Result (`compare_algos.py`): both reach **100%** at PL1/PL2; at the hardest
+**PL3, PPO 70% vs DQN 67%** (random 17%). Takeaway: the task is well-posed enough that two very
+different RL algorithms both solve the easy/medium cases; PPO's on-policy clipped updates give a
+small edge on the hard, noisier case.
+
+### (c) Action-space ablation — do broader mutations help?
+
+We extend the action space from 19 → 23 moves (unicode escape `\uXXXX`, scientific notation `1e0`,
+keyword-wide comment splitting, uncommon XSS tag/handler vectors), retrain a generalist
+(`train_fleet.py --extended`), and benchmark vs the base generalist (`compare_actionspace.py`). The
+env is parameterized by its mutation set (`WafEvasionEnv(mutations=...)`), with the observation's
+last-action one-hot sized to `len(mutations)` — so the default (19) keeps all existing 48-dim models
+valid, while the extended set yields a 52-dim space.
+
+Result: mean fleet bypass **83% → 100%** (unseen sites **60% → 100%**). The agent achieves this
+**entirely via the new `\uXXXX` unicode-escape** (used 100% of the time), which the MockWAF doesn't
+canonicalize. Two honest readings: (i) a richer action space genuinely finds evasions a smaller one
+cannot; (ii) like other encoding bypasses, this is a *WAF-bypass*, not necessarily a functional
+*exploit* (§13a) — and the defensive loop would patch exactly this gap with one `\\u` rule. It is a
+crisp, end-to-end illustration of why a WAF must canonicalize **every** encoding before matching.
+
+## 15. Limitations & future work
 
 - **Heuristic oracle** for fast training is an approximation; the real-app path shows its gap.
   Future: execute SQLi against a real DB / render XSS in a headless browser as the training oracle.
@@ -386,13 +431,14 @@ history and `waf_rl/real_env.py`.)
   AST nodes) would broaden discovery.
 - **MockWAF is a simplification** of CRS — transfer drops from 67% (PL1) to 0% (PL3). Training
   directly against real CRS (slow, HTTP-bound) would close this.
-- **Defensive loop (GenXSS-style)**: feed discovered bypasses back into rule generation and
-  measure the re-block rate — turning the attacker into a firewall-hardener.
-- **Algorithm ablation**: PPO vs DQN vs A2C, and learned token embeddings vs hand-crafted features.
+- **Defensive loop (GenXSS-style)**: implemented (§14a). Next: a multi-round arms race that
+  *retrains* the agent against the hardened WAF to see whether evasion recovers.
+- **Algorithm ablation**: PPO vs DQN done (§14b). Next: A2C, and learned token embeddings vs
+  hand-crafted features.
 
 ---
 
-## 15. Glossary
+## 16. Glossary
 
 - **WAF** — Web Application Firewall.
 - **CRS** — OWASP Core Rule Set, the rule pack ModSecurity runs.

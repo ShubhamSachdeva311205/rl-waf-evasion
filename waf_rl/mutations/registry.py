@@ -61,6 +61,17 @@ MUTATIONS: list[Mutation] = [
 
 N_ACTIONS = len(MUTATIONS)
 
+# Extended action space = the canonical 19 + 4 newer obfuscations. Kept SEPARATE so
+# existing models (trained on the 19-action space) stay valid; opt in by passing
+# `mutations=EXTENDED_MUTATIONS` to WafEvasionEnv. See train_fleet.py --extended.
+EXTENDED_MUTATIONS: list[Mutation] = MUTATIONS + [
+    Mutation("encoding.unicode_escape",          "encoding", encoding.unicode_escape,        False),
+    Mutation("sqli.scientific_notation",         "sqli", sqli.scientific_notation,           True),
+    Mutation("sqli.comment_split_all_keywords",  "sqli", sqli.comment_split_all_keywords,    False),
+    Mutation("xss.alt_tag_vector",               "xss", xss.alt_tag_vector,                  True),
+]
+N_ACTIONS_EXTENDED = len(EXTENDED_MUTATIONS)
+
 
 def apply_action(action: int, payload: str, rng: random.Random) -> tuple[str, str]:
     """Apply mutation #action to payload. Returns (new_payload, mutation_name)."""
